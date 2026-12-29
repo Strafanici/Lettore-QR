@@ -328,29 +328,49 @@ downloadQrBtn.addEventListener("click", () => {
 function onScanSuccess(decodedText) {
     if (isResultModalOpen) return;
 
+    const text = typeof decodedText === "string"
+        ? decodedText
+        : (decodedText && decodedText.decodedText) || "";
+    if (!text) return;
+
     const now = Date.now();
-    if (decodedText === lastDecodedText && now - lastDecodedTime < 3000) {
+    if (text === lastDecodedText && now - lastDecodedTime < 3000) {
         return;
     }
 
-    lastDecodedText = decodedText;
+    lastDecodedText = text;
     lastDecodedTime = now;
 
-    if (navigator.vibrate) {
-        navigator.vibrate(100);
+    try {
+        if (navigator.vibrate) navigator.vibrate(100);
+    } catch { /* ignora su browser che bloccano la vibrazione */ }
+
+    if (resultText) {
+        resultText.textContent = text;
     }
 
-    resultText.textContent = decodedText;
+    if (openLinkBtn) {
+        if (isValidUrl(text)) {
+            openLinkBtn.href = text;
+            openLinkBtn.classList.remove("hidden");
+        } else {
+            openLinkBtn.classList.add("hidden");
+        }
+    }
 
-    if (isValidUrl(decodedText)) {
-        openLinkBtn.href = decodedText;
-        openLinkBtn.classList.remove("hidden");
+    try {
+        saveToHistory(text);
+    } catch (err) {
+        console.error("Errore salvataggio cronologia:", err);
+    }
+
+    if (resultModal) {
+        openResultModal();
     } else {
-        openLinkBtn.classList.add("hidden");
+        // Fallback di sicurezza se l'ID del popup non è presente nell'HTML
+        alert("QR letto:\n" + text);
+        lastDecodedText = "";
     }
-
-    saveToHistory(decodedText);
-    openResultModal();
 }
 
 async function startScanner() {
