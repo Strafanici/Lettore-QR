@@ -7,6 +7,7 @@ let isScanning = false;
 let currentFacingMode = "environment";
 let lastDecodedText = "";
 let lastDecodedTime = 0;
+let isResultModalOpen = false;
 
 let qrGeneratorInstance = null;
 let generatorMode = "text"; // "text" | "vcard"
@@ -17,7 +18,6 @@ const toggleBtn = document.getElementById("toggleBtn");
 const switchBtn = document.getElementById("switchBtn");
 const openGeneratorBtn = document.getElementById("openGeneratorBtn");
 const placeholder = document.getElementById("placeholder");
-const resultSection = document.getElementById("resultSection");
 const resultText = document.getElementById("resultText");
 const copyBtn = document.getElementById("copyBtn");
 const openLinkBtn = document.getElementById("openLinkBtn");
@@ -25,6 +25,11 @@ const openLinkBtn = document.getElementById("openLinkBtn");
 const historyPreviewList = document.getElementById("historyPreviewList");
 const historyFullList = document.getElementById("historyFullList");
 const historyCountBadge = document.getElementById("historyCountBadge");
+
+// Modale Risultato
+const resultModal = document.getElementById("resultModal");
+const closeResultModalBtn = document.getElementById("closeResultModalBtn");
+const closeResultFooterBtn = document.getElementById("closeResultFooterBtn");
 
 // Modale Cronologia
 const historyModal = document.getElementById("historyModal");
@@ -73,7 +78,11 @@ function loadHistory() {
 }
 
 function saveToHistory(text) {
-    const history = loadHistory();
+    let history = loadHistory();
+
+    // Evita duplicati: rimuove eventuali voci identiche e rimette la scansione in cima
+    history = history.filter((item) => item.text !== text);
+
     const entry = {
         text,
         date: new Date().toLocaleString("it-IT", {
@@ -168,6 +177,24 @@ function copyToClipboard(text, buttonEl) {
         alert("Impossibile copiare automaticamente.");
     });
 }
+
+// --- Modale Risultato ---
+function openResultModal() {
+    isResultModalOpen = true;
+    resultModal.classList.remove("hidden");
+}
+
+function closeResultModal() {
+    isResultModalOpen = false;
+    resultModal.classList.add("hidden");
+    lastDecodedText = "";
+}
+
+closeResultModalBtn.addEventListener("click", closeResultModal);
+closeResultFooterBtn.addEventListener("click", closeResultModal);
+resultModal.addEventListener("click", (e) => {
+    if (e.target === resultModal) closeResultModal();
+});
 
 // --- Modale Cronologia ---
 function openHistoryModal() {
@@ -268,7 +295,6 @@ generateQrBtn.addEventListener("click", () => {
 
     qrPreviewWrapper.classList.remove("hidden");
 
-    // Attende un frame affinché qrcodejs generi canvas o img
     requestAnimationFrame(() => {
         const canvas = qrCodeCanvas.querySelector("canvas");
         const img = qrCodeCanvas.querySelector("img");
@@ -300,6 +326,8 @@ downloadQrBtn.addEventListener("click", () => {
 
 // --- Gestione Scanner QR ---
 function onScanSuccess(decodedText) {
+    if (isResultModalOpen) return;
+
     const now = Date.now();
     if (decodedText === lastDecodedText && now - lastDecodedTime < 3000) {
         return;
@@ -313,7 +341,6 @@ function onScanSuccess(decodedText) {
     }
 
     resultText.textContent = decodedText;
-    resultSection.classList.remove("hidden");
 
     if (isValidUrl(decodedText)) {
         openLinkBtn.href = decodedText;
@@ -323,6 +350,7 @@ function onScanSuccess(decodedText) {
     }
 
     saveToHistory(decodedText);
+    openResultModal();
 }
 
 async function startScanner() {
@@ -330,13 +358,33 @@ async function startScanner() {
         html5QrCode = new Html5Qrcode("reader");
     }
 
+    const scanConfig = {
+        fps: 15,
+        qrbox: (viewfinderWidth, viewfinderHeight) => {
+            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+            const size = Math.floor(minEdge * 0.78);
+            return { width: size, height: size };
+        },
+        aspectRatio: 1.0
+    };
+
     try {
-        await html5QrCode.start(
-            { facingMode: currentFacingMode },
-            { fps: 10, qrbox: { width: 220, height: 220 } },
-            onScanSuccess,
-            () => { }
-        );
+        try {
+            await html5QrCode.start(
+                { facingMode: currentFacingMode, focusMode: "continuous" },
+                scanConfig,
+                onScanSuccess,
+                () => { }
+            );
+        } catch {
+            // Fallback per browser/dispositivi che rifiutano focusMode nel constraint
+            await html5QrCode.start(
+                { facingMode: currentFacingMode },
+                scanConfig,
+                onScanSuccess,
+                () => { }
+            );
+        }
 
         isScanning = true;
         placeholder.classList.add("hidden");

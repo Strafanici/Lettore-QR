@@ -34,16 +34,6 @@
                 <button id="openGeneratorBtn" class="btn btn-accent">Crea Codice QR</button>
             </div>
 
-            <!-- Ultimo risultato letto -->
-            <section id="resultSection" class="card hidden">
-                <h2>Risultato</h2>
-                <div id="resultText" class="result-text"></div>
-                <div class="result-actions">
-                    <button id="copyBtn" class="btn btn-small">Copia</button>
-                    <a id="openLinkBtn" class="btn btn-small btn-accent hidden" target="_blank" rel="noopener noreferrer">Apri Link</a>
-                </div>
-            </section>
-
             <!-- Cronologia compatta (solo ultime 2) -->
             <section class="card history-section">
                 <div class="history-header" id="openHistoryModalBtn" role="button" tabindex="0" title="Apri tutte le scansioni">
@@ -134,6 +124,24 @@
             </div>
             <div class="modal-footer">
                 <button type="button" id="closeGeneratorFooterBtn" class="btn btn-secondary">Chiudi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Finestra popup Risultato scansione -->
+    <div id="resultModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="resultModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="resultModalTitle">QR Code letto!</h2>
+                <button id="closeResultModalBtn" class="btn-close" aria-label="Chiudi">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="resultText" class="result-text"></div>
+            </div>
+            <div class="modal-footer">
+                <button id="copyBtn" class="btn btn-secondary">Copia</button>
+                <a id="openLinkBtn" class="btn btn-accent hidden" target="_blank" rel="noopener noreferrer">Apri Link</a>
+                <button id="closeResultFooterBtn" class="btn btn-primary">OK</button>
             </div>
         </div>
     </div>
