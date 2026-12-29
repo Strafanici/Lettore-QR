@@ -389,22 +389,12 @@ async function startScanner() {
     };
 
     try {
-        try {
-            await html5QrCode.start(
-                { facingMode: currentFacingMode, focusMode: "continuous" },
-                scanConfig,
-                onScanSuccess,
-                () => { }
-            );
-        } catch {
-            // Fallback per browser/dispositivi che rifiutano focusMode nel constraint
-            await html5QrCode.start(
-                { facingMode: currentFacingMode },
-                scanConfig,
-                onScanSuccess,
-                () => { }
-            );
-        }
+        await html5QrCode.start(
+            { facingMode: currentFacingMode },
+            scanConfig,
+            onScanSuccess,
+            () => { }
+        );
 
         isScanning = true;
         placeholder.classList.add("hidden");
@@ -412,8 +402,8 @@ async function startScanner() {
         toggleBtn.classList.add("stop");
         switchBtn.disabled = false;
     } catch (err) {
-        alert("Errore nell'avvio della fotocamera. Verifica i permessi e che la pagina sia in HTTPS.");
         console.error(err);
+        alert(`Errore fotocamera (${err?.name || "Errore"}): ${err?.message || "verifica permessi e HTTPS."}`);
     }
 }
 
