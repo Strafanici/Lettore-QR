@@ -374,24 +374,19 @@ function onScanSuccess(decodedText) {
 }
 
 async function startScanner() {
+    if (typeof Html5Qrcode === "undefined") {
+        alert("Libreria html5-qrcode non caricata. Controlla la connessione o il CDN.");
+        return;
+    }
+
     if (!html5QrCode) {
         html5QrCode = new Html5Qrcode("reader");
     }
 
-    const scanConfig = {
-        fps: 15,
-        qrbox: (viewfinderWidth, viewfinderHeight) => {
-            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-            const size = Math.floor(minEdge * 0.78);
-            return { width: size, height: size };
-        },
-        aspectRatio: 1.0
-    };
-
     try {
         await html5QrCode.start(
             { facingMode: currentFacingMode },
-            scanConfig,
+            { fps: 15, qrbox: { width: 220, height: 220 } },
             onScanSuccess,
             () => { }
         );
@@ -402,8 +397,10 @@ async function startScanner() {
         toggleBtn.classList.add("stop");
         switchBtn.disabled = false;
     } catch (err) {
-        console.error(err);
-        alert(`Errore fotocamera (${err?.name || "Errore"}): ${err?.message || "verifica permessi e HTTPS."}`);
+        console.error("Dettaglio startScanner:", err);
+        const name = err && err.name ? err.name : "Errore";
+        const msg = err && err.message ? err.message : String(err);
+        alert(`Errore fotocamera (${name}): ${msg}`);
     }
 }
 
