@@ -1,6 +1,7 @@
 const STORAGE_KEY = "qr_scanner_history";
 const MAX_HISTORY = 10;
 const PREVIEW_LIMIT = 2;
+const DOWNLOAD_SIZE = 400; // Cambia in 300 se preferisci 300x300
 
 let html5QrCode = null;
 let isScanning = false;
@@ -9,9 +10,10 @@ let lastDecodedText = "";
 let lastDecodedTime = 0;
 let isResultModalOpen = false;
 
-let qrGeneratorInstance = null;
+let qrStyledInstance = null;
 let generatorMode = "text"; // "text" | "vcard"
-let lastGeneratedDataUrl = "";
+let currentLogoDataUrl = "";
+let lastQrOptions = null;
 
 // Elementi del DOM
 const toggleBtn = document.getElementById("toggleBtn");
@@ -53,6 +55,14 @@ const vcardPhone = document.getElementById("vcardPhone");
 const vcardEmail = document.getElementById("vcardEmail");
 const vcardOrg = document.getElementById("vcardOrg");
 const vcardUrl = document.getElementById("vcardUrl");
+
+// Controlli personalizzazione QR (opzionali: se assenti nell'HTML usano valori predefiniti)
+const qrDotsStyle = document.getElementById("qrDotsStyle");
+const qrCornerStyle = document.getElementById("qrCornerStyle");
+const qrColorStart = document.getElementById("qrColorStart");
+const qrColorEnd = document.getElementById("qrColorEnd");
+const qrLogoInput = document.getElementById("qrLogoInput");
+const clearLogoBtn = document.getElementById("clearLogoBtn");
 const generateQrBtn = document.getElementById("generateQrBtn");
 const qrPreviewWrapper = document.getElementById("qrPreviewWrapper");
 const qrCodeCanvas = document.getElementById("qrCodeCanvas");
@@ -180,21 +190,24 @@ function copyToClipboard(text, buttonEl) {
 
 // --- Modale Risultato ---
 function openResultModal() {
+    if (!resultModal) return;
     isResultModalOpen = true;
     resultModal.classList.remove("hidden");
 }
 
 function closeResultModal() {
     isResultModalOpen = false;
-    resultModal.classList.add("hidden");
+    if (resultModal) resultModal.classList.add("hidden");
     lastDecodedText = "";
 }
 
-closeResultModalBtn.addEventListener("click", closeResultModal);
-closeResultFooterBtn.addEventListener("click", closeResultModal);
-resultModal.addEventListener("click", (e) => {
-    if (e.target === resultModal) closeResultModal();
-});
+if (closeResultModalBtn) closeResultModalBtn.addEventListener("click", closeResultModal);
+if (closeResultFooterBtn) closeResultFooterBtn.addEventListener("click", closeResultModal);
+if (resultModal) {
+    resultModal.addEventListener("click", (e) => {
+        if (e.target === resultModal) closeResultModal();
+    });
+}
 
 // --- Modale Cronologia ---
 function openHistoryModal() {
@@ -222,6 +235,47 @@ historyModal.addEventListener("click", (e) => {
 // --- Modale Generatore QR ---
 function openGeneratorModal() {
     generatorModal.classList.remove("hidden");
+}
+
+function updateLogoClearButton() {
+    if (!clearLogoBtn) return;
+    clearLogoBtn.classList.toggle("hidden", !currentLogoDataUrl);
+}
+
+if (qrLogoInput) {
+    qrLogoInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) {
+            currentLogoDataUrl = "";
+            updateLogoClearButton();
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            currentLogoDataUrl = String(reader.result || "");
+            updateLogoClearButton();
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+if (clearLogoBtn) {
+    clearLogoBtn.addEventListener("click", () => {
+        currentLogoDataUrl = "";
+        if (qrLogoInput) qrLogoInput.value = "";
+        updateLogoClearButton();
+
+        if (qrStyledInstance && lastQrOptions) {
+            const updatedOptions = {
+                ...lastQrOptions,
+                image: undefined
+            };
+            lastQrOptions = updatedOptions;
+            qrCodeCanvas.innerHTML = "";
+            qrStyledInstance = new QRCodeStyling(updatedOptions);
+            qrStyledInstance.append(qrCodeCanvas);
+        }
+    });
 }
 
 function closeGeneratorModal() {
@@ -253,6 +307,21 @@ function setGeneratorMode(mode) {
 modeTextBtn.addEventListener("click", () => setGeneratorMode("text"));
 modeVcardBtn.addEventListener("click", () => setGeneratorMode("vcard"));
 
+if (qrLogoInput) {
+    qrLogoInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) {
+            currentLogoDataUrl = "";
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            currentLogoDataUrl = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
 function buildVCardPayload() {
     const name = vcardName.value.trim();
     const surname = vcardSurname.value.trim();
@@ -274,6 +343,11 @@ function buildVCardPayload() {
 }
 
 generateQrBtn.addEventListener("click", () => {
+    if (typeof QRCodeStyling === "undefined") {
+        alert("Libreria qr-code-styling non caricata. Controlla il tag script in index.html.");
+        return;
+    }
+
     const payload = generatorMode === "vcard"
         ? buildVCardPayload()
         : qrTextInput.value.trim();
@@ -283,45 +357,76 @@ generateQrBtn.addEventListener("click", () => {
         return;
     }
 
-    qrCodeCanvas.innerHTML = "";
-    qrGeneratorInstance = new QRCode(qrCodeCanvas, {
-        text: payload,
+    const dotsType = qrDotsStyle ? qrDotsStyle.value : "rounded";
+    const cornerType = qrCornerStyle ? qrCornerStyle.value : "extra-rounded";
+    const c1 = qrColorStart ? qrColorStart.value : "#0f172a";
+    const c2 = qrColorEnd ? qrColorEnd.value : "#2563eb";
+    const useGradient = c1.toLowerCase() !== c2.toLowerCase();
+
+    const options = {
         width: 240,
         height: 240,
-        colorDark: "#0f172a",
-        colorLight: "#ffffff",
-        correctLevel: QRCode.CorrectLevel.M
-    });
-
-    qrPreviewWrapper.classList.remove("hidden");
-
-    requestAnimationFrame(() => {
-        const canvas = qrCodeCanvas.querySelector("canvas");
-        const img = qrCodeCanvas.querySelector("img");
-        if (canvas) {
-            lastGeneratedDataUrl = canvas.toDataURL("image/png");
-        } else if (img && img.src) {
-            lastGeneratedDataUrl = img.src;
+        data: payload,
+        image: currentLogoDataUrl || undefined,
+        margin: 8,
+        qrOptions: { errorCorrectionLevel: "H" },
+        dotsOptions: {
+            type: dotsType,
+            color: c1,
+            gradient: useGradient
+                ? {
+                    type: "linear",
+                    rotation: 0.78,
+                    colorStops: [
+                        { offset: 0, color: c1 },
+                        { offset: 1, color: c2 }
+                    ]
+                }
+                : undefined
+        },
+        cornersSquareOptions: {
+            type: cornerType,
+            color: c1
+        },
+        cornersDotOptions: {
+            type: cornerType === "square" ? "square" : "dot",
+            color: c2
+        },
+        backgroundOptions: {
+            color: "#ffffff"
+        },
+        imageOptions: {
+            crossOrigin: "anonymous",
+            margin: 6,
+            imageSize: 0.25
         }
-    });
+    };
+
+    lastQrOptions = options;
+
+    qrCodeCanvas.innerHTML = "";
+    qrStyledInstance = new QRCodeStyling(options);
+    qrStyledInstance.append(qrCodeCanvas);
+    qrPreviewWrapper.classList.remove("hidden");
 });
 
 downloadQrBtn.addEventListener("click", () => {
-    const canvas = qrCodeCanvas.querySelector("canvas");
-    const img = qrCodeCanvas.querySelector("img");
-    const dataUrl = canvas ? canvas.toDataURL("image/png") : (img ? img.src : lastGeneratedDataUrl);
-
-    if (!dataUrl) {
+    if (!qrStyledInstance || !lastQrOptions) {
         alert("Genera prima un codice QR.");
         return;
     }
 
-    const link = document.createElement("a");
-    link.href = dataUrl;
-    link.download = generatorMode === "vcard" ? "biglietto-qr.png" : "codice-qr.png";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const downloadQr = new QRCodeStyling({
+        ...lastQrOptions,
+        width: DOWNLOAD_SIZE,
+        height: DOWNLOAD_SIZE,
+        margin: Math.round(DOWNLOAD_SIZE * 0.04)
+    });
+
+    downloadQr.download({
+        name: generatorMode === "vcard" ? "biglietto-qr" : "codice-qr",
+        extension: "png"
+    });
 });
 
 // --- Gestione Scanner QR ---
@@ -367,7 +472,6 @@ function onScanSuccess(decodedText) {
     if (resultModal) {
         openResultModal();
     } else {
-        // Fallback di sicurezza se l'ID del popup non è presente nell'HTML
         alert("QR letto:\n" + text);
         lastDecodedText = "";
     }

@@ -397,6 +397,21 @@ header {
             border-color: #3b82f6;
         }
 
+    .form-group select {
+        width: 100%;
+        background-color: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 11px 12px;
+        color: #f8fafc;
+        font-size: 0.94rem;
+    }
+
+    .form-group input[type="color"] {
+        height: 44px;
+        padding: 4px;
+        cursor: pointer;
+    }
 .qr-preview-wrapper {
     display: flex;
     flex-direction: column;
@@ -407,7 +422,7 @@ header {
 
 .qr-canvas-box {
     background-color: #ffffff;
-    padding: 16px;
+    padding: 14px;
     border-radius: 14px;
     display: flex;
     align-items: center;
@@ -429,4 +444,21 @@ header {
 
 .hidden {
     display: none !important;
+}
+
+.file-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+    .file-input-row input[type="file"] {
+        flex: 1;
+        min-width: 0;
+    }
+
+.btn-small {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    white-space: nowrap;
 }
