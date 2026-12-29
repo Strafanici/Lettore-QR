@@ -1,0 +1,143 @@
+﻿<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lettore QR</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Decodifica QR da fotocamera -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <!-- Generazione immagine QR -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" type="text/javascript"></script>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <h1>Lettore QR</h1>
+        </header>
+
+        <main>
+            <!-- Riquadro fotocamera -->
+            <div class="scanner-box">
+                <div id="reader"></div>
+                <div id="placeholder" class="placeholder">
+                    <span>Premi "Avvia" per attivare la fotocamera</span>
+                </div>
+            </div>
+
+            <!-- Controlli principali -->
+            <div class="controls">
+                <div class="controls-row">
+                    <button id="toggleBtn" class="btn btn-primary">Avvia Fotocamera</button>
+                    <button id="switchBtn" class="btn btn-secondary btn-icon" disabled title="Gira fotocamera" aria-label="Gira fotocamera">🔄</button>
+                </div>
+                <button id="openGeneratorBtn" class="btn btn-accent">Crea Codice QR</button>
+            </div>
+
+            <!-- Ultimo risultato letto -->
+            <section id="resultSection" class="card hidden">
+                <h2>Risultato</h2>
+                <div id="resultText" class="result-text"></div>
+                <div class="result-actions">
+                    <button id="copyBtn" class="btn btn-small">Copia</button>
+                    <a id="openLinkBtn" class="btn btn-small btn-accent hidden" target="_blank" rel="noopener noreferrer">Apri Link</a>
+                </div>
+            </section>
+
+            <!-- Cronologia compatta (solo ultime 2) -->
+            <section class="card history-section">
+                <div class="history-header" id="openHistoryModalBtn" role="button" tabindex="0" title="Apri tutte le scansioni">
+                    <h2>Cronologia <span class="badge" id="historyCountBadge">0</span></h2>
+                    <span class="btn-link-info">Vedi tutte &rsaquo;</span>
+                </div>
+                <ul id="historyPreviewList" class="history-list">
+                    <li class="empty-msg">Nessuna scansione salvata.</li>
+                </ul>
+            </section>
+        </main>
+    </div>
+
+    <!-- Finestra popup con tutte le 10 scansioni -->
+    <div id="historyModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="historyModalTitle">Ultime 10 scansioni</h2>
+                <button id="closeHistoryModalBtn" class="btn-close" aria-label="Chiudi">&times;</button>
+            </div>
+            <div class="modal-body">
+                <ul id="historyFullList" class="history-list"></ul>
+            </div>
+            <div class="modal-footer">
+                <button id="clearHistoryBtn" class="btn btn-danger-outline">Svuota cronologia</button>
+                <button id="closeHistoryFooterBtn" class="btn btn-secondary">Chiudi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Finestra popup per creare un Codice QR -->
+    <div id="generatorModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="generatorModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="generatorModalTitle">Crea Codice QR</h2>
+                <button id="closeGeneratorModalBtn" class="btn-close" aria-label="Chiudi">&times;</button>
+            </div>
+            <div class="modal-body generator-body">
+                <div class="mode-switch">
+                    <button type="button" id="modeTextBtn" class="mode-btn active">Link / Testo</button>
+                    <button type="button" id="modeVcardBtn" class="mode-btn">Biglietto da visita</button>
+                </div>
+
+                <!-- Modalità Link / Testo -->
+                <div id="textModeFields" class="form-group">
+                    <label for="qrTextInput">Link o messaggio</label>
+                    <textarea id="qrTextInput" rows="4" placeholder="Es. https://esempio.it oppure un testo libero..."></textarea>
+                </div>
+
+                <!-- Modalità Biglietto da visita (vCard) -->
+                <div id="vcardModeFields" class="form-stack hidden">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="vcardName">Nome</label>
+                            <input type="text" id="vcardName" placeholder="Mario">
+                        </div>
+                        <div class="form-group">
+                            <label for="vcardSurname">Cognome</label>
+                            <input type="text" id="vcardSurname" placeholder="Rossi">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="vcardPhone">Telefono</label>
+                        <input type="tel" id="vcardPhone" placeholder="+39 333 1234567">
+                    </div>
+                    <div class="form-group">
+                        <label for="vcardEmail">Email</label>
+                        <input type="email" id="vcardEmail" placeholder="mario.rossi@azienda.it">
+                    </div>
+                    <div class="form-group">
+                        <label for="vcardOrg">Azienda / Ruolo</label>
+                        <input type="text" id="vcardOrg" placeholder="Studio Rossi - Consulente">
+                    </div>
+                    <div class="form-group">
+                        <label for="vcardUrl">Sito web</label>
+                        <input type="url" id="vcardUrl" placeholder="https://studiorossi.it">
+                    </div>
+                </div>
+
+                <button type="button" id="generateQrBtn" class="btn btn-primary">Genera QR</button>
+
+                <!-- Anteprima immagine QR -->
+                <div id="qrPreviewWrapper" class="qr-preview-wrapper hidden">
+                    <div id="qrCodeCanvas" class="qr-canvas-box"></div>
+                    <p class="qr-hint">Su iPhone/Android puoi anche tenere premuta l'immagine per salvarla in galleria.</p>
+                    <button type="button" id="downloadQrBtn" class="btn btn-accent">Salva Immagine (PNG)</button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="closeGeneratorFooterBtn" class="btn btn-secondary">Chiudi</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
